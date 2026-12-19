@@ -55,13 +55,40 @@ function showToast(message, type = 'info') {
 function switchView(viewName) {
   state.currentView = viewName;
   document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.view === viewName);
+    const isActive = btn.dataset.view === viewName;
+    btn.classList.toggle('active', isActive);
+    if (isActive) {
+      btn.setAttribute('aria-current', 'page');
+    } else {
+      btn.removeAttribute('aria-current');
+    }
   });
   document.querySelectorAll('.view').forEach((sec) => {
     sec.classList.toggle('active', sec.id === `view-${viewName}`);
   });
   if (viewName === 'history') loadHistory();
 }
+
+// Theme Toggle
+function applyTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('foldora-theme', next);
+  const label = document.getElementById('theme-toggle-label');
+  if (label) label.textContent = next === 'dark' ? 'Light mode' : 'Dark mode';
+}
+
+document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('rule-modal');
+    if (modal && modal.style.display !== 'none') closeRuleModal();
+  }
+});
 
 document.querySelectorAll('.nav-item').forEach((btn) => {
   btn.addEventListener('click', () => switchView(btn.dataset.view));
@@ -85,8 +112,8 @@ function updateSidebarBadges() {
   if (manageDestBtn) {
     manageDestBtn.textContent =
       customDests > 0
-        ? `Category Destinations (${customDests} custom) →`
-        : 'Set Category Destinations →';
+        ? `Category Destinations (${customDests} custom)`
+        : 'Set Category Destinations';
   }
 
   const pill = document.getElementById('watcher-pill');
@@ -151,7 +178,7 @@ function renderPreview() {
     return;
   }
 
-  statsEl.style.display = 'grid';
+  statsEl.style.display = 'flex';
   document.getElementById('stat-total').textContent = state.previewSummary.totalFiles;
   document.getElementById('stat-moves').textContent = state.previewSummary.toMove;
   document.getElementById('stat-skipped').textContent = state.previewSummary.toSkip;
@@ -414,7 +441,7 @@ function renderRules() {
   const container = document.getElementById('rules-list');
   const rules = state.config.rules || [];
   if (rules.length === 0) {
-    container.innerHTML = `<div class="card empty-state">No custom rules yet. Click <strong>+ New Rule</strong> to automate specific files!</div>`;
+    container.innerHTML = `<div class="empty-state">No custom rules yet. Click <strong>New Rule</strong> to automate specific files.</div>`;
     return;
   }
 
@@ -423,12 +450,12 @@ function renderRules() {
       const joiner = rule.matchAll === false ? ' OR ' : ' AND ';
       const condText = (rule.conditions || []).map(describeCondition).join(joiner);
       return `
-        <div class="rule-card ${rule.enabled ? '' : 'disabled'}">
+        <div class="list-row ${rule.enabled ? '' : 'disabled'}">
           <div>
             <div class="rule-title">${escapeHtml(rule.name)}</div>
-            <div class="rule-summary"><strong>IF</strong> ${escapeHtml(condText)} &nbsp;→&nbsp; <strong>THEN</strong> ${escapeHtml(describeAction(rule.action))}</div>
+            <div class="rule-summary"><strong>IF</strong> ${escapeHtml(condText)} &nbsp;&mdash;&nbsp; <strong>THEN</strong> ${escapeHtml(describeAction(rule.action))}</div>
           </div>
-          <div class="rule-actions">
+          <div class="row-actions">
             <button class="btn-icon" title="Move up" data-action="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
             <button class="btn-icon" title="Move down" data-action="down" data-idx="${idx}" ${idx === rules.length - 1 ? 'disabled' : ''}>↓</button>
             <label class="switch">
@@ -753,7 +780,7 @@ async function loadHistory() {
 function renderHistory() {
   const container = document.getElementById('history-list');
   if (!state.history || state.history.length === 0) {
-    container.innerHTML = `<div class="card empty-state">No organize history yet. Once you organize a folder, you can undo any batch here.</div>`;
+    container.innerHTML = `<div class="empty-state">No organize history yet. Once you organize a folder, every batch appears here for one-click undo.</div>`;
     return;
   }
 
@@ -766,11 +793,11 @@ function renderHistory() {
         : `<span class="status-tag status-move">${batch.moves.length} file${batch.moves.length === 1 ? '' : 's'} moved</span>`;
 
       const filesHtml = batch.moves
-        .map((m) => `<div class="history-file-row">${escapeHtml(m.fileName)} → ${escapeHtml(m.to)}</div>`)
+        .map((m) => `<div class="history-file-row">${escapeHtml(m.fileName)} &rarr; ${escapeHtml(m.to)}</div>`)
         .join('');
 
       return `
-        <div class="history-card">
+        <div class="history-row">
           <div class="history-header">
             <div>
               <div class="history-meta">
@@ -780,10 +807,10 @@ function renderHistory() {
               </div>
               <div class="muted" style="margin-top:4px;">${dateStr}</div>
             </div>
-            <div class="rule-actions">
+            <div class="row-actions">
               <button class="btn btn-ghost btn-sm" data-expand="${batch.id}">Details</button>
               <button class="btn btn-secondary btn-sm" data-undo="${batch.id}" ${batch.undone ? 'disabled' : ''}>
-                ${batch.undone ? 'Restored' : '↩ Undo Batch'}
+                ${batch.undone ? 'Restored' : 'Undo Batch'}
               </button>
             </div>
           </div>
@@ -837,6 +864,7 @@ async function persistConfig() {
 
 // Init
 async function init() {
+  applyTheme(localStorage.getItem('foldora-theme') || 'light');
   state.config = await window.foldora.getConfig();
   const presets = await window.foldora.getCategoryPresets();
   state.categories = presets.categories || [];
@@ -848,7 +876,7 @@ async function init() {
   quickEl.innerHTML =
     `<span class="muted">Quick pick:</span>` +
     quickFolders
-      .map((f) => `<button class="quick-folder-btn" data-path="${escapeHtml(f.path)}">📁 ${escapeHtml(f.label)}</button>`)
+      .map((f) => `<button class="quick-folder-btn" data-path="${escapeHtml(f.path)}">${escapeHtml(f.label)}</button>`)
       .join('');
 
   quickEl.querySelectorAll('.quick-folder-btn').forEach((btn) => {

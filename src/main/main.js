@@ -16,8 +16,9 @@ function createWindow() {
     height: 760,
     minWidth: 920,
     minHeight: 620,
-    backgroundColor: '#0f1117',
+    backgroundColor: '#f6f5f1',
     title: 'Foldora — Smart Folder Organizer',
+    icon: path.join(__dirname, '../../assets/icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

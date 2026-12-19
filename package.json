@@ -1,11 +1,14 @@
 {
   "name": "foldora",
   "version": "1.0.0",
-  "description": "Foldora — Free all-in-one desktop file organizer with Smart Sort, Custom Rules, Dry-Run Preview, Undo History, and Real-Time Folder Watching.",
+  "description": "Foldora — Free all-in-one desktop file organizer with Smart Sort, Custom Rules, Category Destinations, Dry-Run Preview, Undo History, and Real-Time Folder Watching.",
+  "author": "Diyosep04",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/organizer.test.js"
+    "test": "node --test tests/organizer.test.js",
+    "build": "electron-builder --win",
+    "build:portable": "electron-builder --win portable"
   },
   "keywords": [
     "foldora",
@@ -16,6 +19,39 @@
   ],
   "license": "MIT",
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.diyosep04.foldora",
+    "productName": "Foldora",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Foldora"
+    }
   }
 }
