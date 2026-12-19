@@ -147,3 +147,79 @@ test('Custom per-category destinations and base output folder with safe undo', a
     await fsp.rm(dataDir, { recursive: true, force: true });
   }
 });
+
+test('Custom folder groups: Spreadsheets as subfolder inside Documents + keyword group', async () => {
+  const workDir = await makeTempDir('foldora-grp-src-');
+  const docsDir = await makeTempDir('foldora-grp-docs-');
+  const dataDir = await makeTempDir('foldora-grp-data-');
+  const historyStore = new HistoryStore(dataDir);
+
+  try {
+    await fsp.writeFile(path.join(workDir, 'Q1_budget.xlsx'), 'xlsx');
+    await fsp.writeFile(path.join(workDir, 'homework_chapter2.pdf'), 'pdf');
+    await fsp.writeFile(path.join(workDir, 'contract.pdf'), 'pdf');
+
+    const folderGroups = [
+      {
+        id: 'custom-school',
+        name: 'School Work',
+        builtIn: false,
+        enabled: true,
+        extensions: ['pdf', 'docx'],
+        keywords: ['homework', 'assignment'],
+        destinationPath: docsDir,
+        createSubfolder: true
+      },
+      {
+        id: 'cat-spreadsheets',
+        name: 'Spreadsheets',
+        builtIn: true,
+        enabled: true,
+        extensions: ['xlsx', 'xls', 'csv'],
+        keywords: [],
+        destinationPath: docsDir,
+        createSubfolder: true
+      },
+      {
+        id: 'cat-documents',
+        name: 'Documents',
+        builtIn: true,
+        enabled: true,
+        extensions: ['pdf', 'docx', 'txt'],
+        keywords: [],
+        destinationPath: docsDir,
+        createSubfolder: false
+      }
+    ];
+
+    const preview = await previewFolder(workDir, {
+      mode: 'by_category',
+      rules: [],
+      folderGroups,
+      applyCustomRulesFirst: false,
+      skipHiddenAndTemp: true
+    });
+
+    assert.equal(preview.summary.toMove, 3);
+    const byName = new Map(preview.items.map((i) => [i.fileName, i]));
+    assert.equal(byName.get('Q1_budget.xlsx').destinationPath, path.join(docsDir, 'Spreadsheets', 'Q1_budget.xlsx'));
+    assert.equal(byName.get('homework_chapter2.pdf').destinationPath, path.join(docsDir, 'School Work', 'homework_chapter2.pdf'));
+    assert.equal(byName.get('contract.pdf').destinationPath, path.join(docsDir, 'contract.pdf'));
+
+    const execResult = await executePlan(workDir, preview.items, historyStore, 'manual');
+    assert.equal(execResult.movedCount, 3);
+    assert.equal(fs.existsSync(path.join(docsDir, 'Spreadsheets', 'Q1_budget.xlsx')), true);
+    assert.equal(fs.existsSync(path.join(docsDir, 'School Work', 'homework_chapter2.pdf')), true);
+    assert.equal(fs.existsSync(path.join(docsDir, 'contract.pdf')), true);
+
+    const undoResult = await undoBatch(execResult.batch.id, historyStore);
+    assert.equal(undoResult.restoredCount, 3);
+    assert.equal(fs.existsSync(path.join(docsDir, 'Spreadsheets')), false);
+    assert.equal(fs.existsSync(path.join(docsDir, 'School Work')), false);
+    assert.equal(fs.existsSync(docsDir), true);
+  } finally {
+    await fsp.rm(workDir, { recursive: true, force: true });
+    await fsp.rm(docsDir, { recursive: true, force: true });
+    await fsp.rm(dataDir, { recursive: true, force: true });
+  }
+});

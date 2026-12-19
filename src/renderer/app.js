@@ -4,6 +4,7 @@ const state = {
   selectedFolder: '',
   outputFolder: '',
   categories: [],
+  defaultGroups: [],
   windowsDefaults: {},
   previewItems: [],
   previewSummary: null,
@@ -11,6 +12,7 @@ const state = {
     rules: [],
     watchedFolders: [],
     categoryDestinations: {},
+    folderGroups: [],
     preferences: {
       defaultMode: 'by_category',
       applyCustomRulesFirst: true,
@@ -20,7 +22,8 @@ const state = {
   },
   history: [],
   liveFeed: [],
-  editingRuleId: null
+  editingRuleId: null,
+  editingGroupId: null
 };
 
 // Helpers
@@ -85,8 +88,10 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    const modal = document.getElementById('rule-modal');
-    if (modal && modal.style.display !== 'none') closeRuleModal();
+    const ruleModal = document.getElementById('rule-modal');
+    if (ruleModal && ruleModal.style.display !== 'none') closeRuleModal();
+    const groupModal = document.getElementById('group-modal');
+    if (groupModal && groupModal.style.display !== 'none') closeGroupModal();
   }
 });
 
@@ -97,8 +102,8 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 // Badges & Status Pill
 function updateSidebarBadges() {
   const enabledRules = (state.config.rules || []).filter((r) => r.enabled).length;
-  const customDests = Object.values(state.config.categoryDestinations || {}).filter(
-    (v) => v && String(v).trim().length > 0
+  const customDests = (state.config.folderGroups || []).filter(
+    (g) => !g.builtIn || (g.destinationPath && g.destinationPath.trim().length > 0)
   ).length;
   const activeWatchers = (state.config.activeWatcherIds || []).length;
   const activeHistory = (state.history || []).filter((b) => !b.undone).length;
@@ -112,8 +117,8 @@ function updateSidebarBadges() {
   if (manageDestBtn) {
     manageDestBtn.textContent =
       customDests > 0
-        ? `Category Destinations (${customDests} custom)`
-        : 'Set Category Destinations';
+        ? `Destinations & Groups (${customDests} customized)`
+        : 'Customize Folders & Destinations';
   }
 
   const pill = document.getElementById('watcher-pill');
@@ -269,26 +274,58 @@ document.getElementById('btn-manage-destinations').addEventListener('click', () 
   switchView('destinations');
 });
 
-// --- DESTINATIONS VIEW ---
+// --- DESTINATIONS & FOLDER GROUPS VIEW ---
+function formatGroupDestination(group) {
+  const dest = (group.destinationPath || '').trim();
+  const folderName = (group.name || 'Organized').trim();
+  if (!dest) {
+    return `<span class="dest-default-label">Source folder / <code>${escapeHtml(folderName)}</code></span>`;
+  }
+  const sep = dest.endsWith('\\') || dest.endsWith('/') ? '' : '\\';
+  const full = group.createSubfolder ? `${dest}${sep}${folderName}` : dest;
+  const tag = group.createSubfolder ? ' <span class="chip">subfolder</span>' : '';
+  return `<span class="dest-path">${escapeHtml(full)}</span>${tag}`;
+}
+
+function formatGroupMatchers(group) {
+  const exts = Array.isArray(group.extensions) ? group.extensions : [];
+  const kws = Array.isArray(group.keywords) ? group.keywords : [];
+  if (exts.length === 0 && kws.length === 0) {
+    return `<span class="match-meta">Fallback for unmatched files</span>`;
+  }
+  const parts = [];
+  if (exts.length > 0) {
+    const shown = exts.slice(0, 7).map((e) => `.${e}`).join(', ');
+    const more = exts.length > 7 ? ` +${exts.length - 7} more` : '';
+    parts.push(`<div>${escapeHtml(shown + more)}</div>`);
+  }
+  if (kws.length > 0) {
+    parts.push(`<div class="kw-line">Keywords: ${escapeHtml(kws.join(', '))}</div>`);
+  }
+  return `<div class="match-meta">${parts.join('')}</div>`;
+}
+
 function renderDestinations() {
   const tbody = document.getElementById('destinations-tbody');
-  const destMap = state.config.categoryDestinations || {};
-  tbody.innerHTML = state.categories
-    .map((cat) => {
-      const customPath = destMap[cat] || '';
-      const pathHtml = customPath
-        ? `<span class="dest-path">${escapeHtml(customPath)}</span>`
-        : `<span class="dest-default-label">Subfolder inside source (<code>${escapeHtml(cat)}/</code>)</span>`;
-
+  const groups = state.config.folderGroups || [];
+  tbody.innerHTML = groups
+    .map((g, idx) => {
+      const customBadge = !g.builtIn ? ` <span class="chip">Custom</span>` : '';
       return `
-        <tr>
-          <td><strong>${escapeHtml(cat)}</strong></td>
-          <td>${pathHtml}</td>
+        <tr class="${g.enabled === false ? 'muted' : ''}">
+          <td><strong>${escapeHtml(g.name)}</strong>${customBadge}</td>
+          <td>${formatGroupMatchers(g)}</td>
+          <td>${formatGroupDestination(g)}</td>
           <td>
             <div class="dest-actions-cell">
-              <button class="btn btn-secondary btn-sm" data-dest-pick="${escapeHtml(cat)}">Choose Folder</button>
-              ${customPath ? `<button class="btn btn-ghost btn-sm" data-dest-open="${escapeHtml(cat)}">Open</button>` : ''}
-              ${customPath ? `<button class="btn btn-danger-ghost btn-sm" data-dest-reset="${escapeHtml(cat)}">Reset</button>` : ''}
+              <button class="btn-icon" title="Move up" data-group-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+              <button class="btn-icon" title="Move down" data-group-down="${idx}" ${idx === groups.length - 1 ? 'disabled' : ''}>↓</button>
+              <label class="switch" title="Enable/Disable">
+                <input type="checkbox" data-group-toggle="${escapeHtml(g.id)}" ${g.enabled !== false ? 'checked' : ''} />
+                <span class="slider"></span>
+              </label>
+              <button class="btn btn-secondary btn-sm" data-group-edit="${escapeHtml(g.id)}">Edit</button>
+              ${!g.builtIn ? `<button class="btn btn-danger-ghost btn-sm" data-group-delete="${escapeHtml(g.id)}">Delete</button>` : ''}
             </div>
           </td>
         </tr>
@@ -296,55 +333,186 @@ function renderDestinations() {
     })
     .join('');
 
-  tbody.querySelectorAll('[data-dest-pick]').forEach((btn) => {
+  tbody.querySelectorAll('[data-group-up]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const cat = btn.dataset.destPick;
-      const folder = await window.foldora.pickFolder();
-      if (!folder) return;
-      state.config.categoryDestinations[cat] = folder;
+      const i = Number(btn.dataset.groupUp);
+      if (i <= 0) return;
+      const arr = state.config.folderGroups;
+      [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
       await persistConfig();
       renderDestinations();
       if (state.selectedFolder) await runPreview();
-      showToast(`${cat} will now move to ${folder}`, 'success');
     });
   });
 
-  tbody.querySelectorAll('[data-dest-open]').forEach((btn) => {
+  tbody.querySelectorAll('[data-group-down]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const i = Number(btn.dataset.groupDown);
+      const arr = state.config.folderGroups;
+      if (i >= arr.length - 1) return;
+      [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+      await persistConfig();
+      renderDestinations();
+      if (state.selectedFolder) await runPreview();
+    });
+  });
+
+  tbody.querySelectorAll('[data-group-toggle]').forEach((chk) => {
+    chk.addEventListener('change', async () => {
+      const group = state.config.folderGroups.find((g) => g.id === chk.dataset.groupToggle);
+      if (group) {
+        group.enabled = chk.checked;
+        await persistConfig();
+        renderDestinations();
+        if (state.selectedFolder) await runPreview();
+      }
+    });
+  });
+
+  tbody.querySelectorAll('[data-group-edit]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const target = state.config.categoryDestinations[btn.dataset.destOpen];
-      if (target) window.foldora.openFolder(target);
+      const group = state.config.folderGroups.find((g) => g.id === btn.dataset.groupEdit);
+      if (group) openGroupModal(group);
     });
   });
 
-  tbody.querySelectorAll('[data-dest-reset]').forEach((btn) => {
+  tbody.querySelectorAll('[data-group-delete]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const cat = btn.dataset.destReset;
-      delete state.config.categoryDestinations[cat];
+      state.config.folderGroups = state.config.folderGroups.filter((g) => g.id !== btn.dataset.groupDelete);
       await persistConfig();
       renderDestinations();
       if (state.selectedFolder) await runPreview();
-      showToast(`${cat} reset to source subfolder`, 'info');
+      showToast('Folder group deleted', 'info');
     });
   });
 }
 
+function updateGroupPreviewText() {
+  const name = document.getElementById('group-name-input').value.trim() || 'FolderName';
+  const dest = document.getElementById('group-dest-input').value.trim();
+  const createSub = document.getElementById('group-subfolder-chk').checked;
+  const subWrap = document.getElementById('group-subfolder-wrap');
+  const box = document.getElementById('group-dest-preview');
+
+  subWrap.style.opacity = dest ? '1' : '0.5';
+  document.getElementById('group-subfolder-chk').disabled = !dest;
+
+  if (!dest) {
+    box.innerHTML = `Files will be moved to: <strong>&lt;Source Folder&gt;\\${escapeHtml(name)}\\</strong>`;
+  } else if (createSub) {
+    const sep = dest.endsWith('\\') || dest.endsWith('/') ? '' : '\\';
+    box.innerHTML = `Files will be moved to: <strong>${escapeHtml(dest + sep + name)}\\</strong>`;
+  } else {
+    box.innerHTML = `Files will be moved directly into: <strong>${escapeHtml(dest)}\\</strong>`;
+  }
+}
+
+function openGroupModal(group = null) {
+  state.editingGroupId = group ? group.id : null;
+  document.getElementById('group-modal-title').textContent = group ? `Edit "${group.name}"` : 'New Folder Group';
+  document.getElementById('group-name-input').value = group ? group.name : '';
+  document.getElementById('group-exts-input').value = group && Array.isArray(group.extensions) ? group.extensions.join(', ') : '';
+  document.getElementById('group-keywords-input').value = group && Array.isArray(group.keywords) ? group.keywords.join(', ') : '';
+  document.getElementById('group-dest-input').value = group ? group.destinationPath || '' : '';
+  document.getElementById('group-subfolder-chk').checked = group ? group.createSubfolder !== false : true;
+  updateGroupPreviewText();
+  document.getElementById('group-modal').style.display = 'flex';
+}
+
+function closeGroupModal() {
+  document.getElementById('group-modal').style.display = 'none';
+}
+
+document.getElementById('btn-new-group').addEventListener('click', () => openGroupModal(null));
+document.getElementById('btn-close-group-modal').addEventListener('click', closeGroupModal);
+document.getElementById('btn-cancel-group').addEventListener('click', closeGroupModal);
+document.getElementById('group-name-input').addEventListener('input', updateGroupPreviewText);
+document.getElementById('group-subfolder-chk').addEventListener('change', updateGroupPreviewText);
+
+document.getElementById('btn-group-pick-dest').addEventListener('click', async () => {
+  const folder = await window.foldora.pickFolder();
+  if (!folder) return;
+  document.getElementById('group-dest-input').value = folder;
+  updateGroupPreviewText();
+});
+
+document.getElementById('btn-group-clear-dest').addEventListener('click', () => {
+  document.getElementById('group-dest-input').value = '';
+  updateGroupPreviewText();
+});
+
+document.getElementById('btn-save-group').addEventListener('click', async () => {
+  const name = document.getElementById('group-name-input').value.trim();
+  const extensions = document
+    .getElementById('group-exts-input')
+    .value.split(/[,;\s]+/)
+    .map((s) => s.replace(/^\./, '').trim().toLowerCase())
+    .filter(Boolean);
+  const keywords = document
+    .getElementById('group-keywords-input')
+    .value.split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const destinationPath = document.getElementById('group-dest-input').value.trim();
+  const createSubfolder = document.getElementById('group-subfolder-chk').checked;
+
+  if (!name) return showToast('Please enter a folder name.', 'error');
+  const existing = state.editingGroupId
+    ? state.config.folderGroups.find((g) => g.id === state.editingGroupId)
+    : null;
+  const isFallbackOther = existing && existing.id === 'cat-other';
+  if (!isFallbackOther && extensions.length === 0 && keywords.length === 0) {
+    return showToast('Specify at least one file extension or filename keyword.', 'error');
+  }
+
+  if (existing) {
+    existing.name = name;
+    existing.extensions = extensions;
+    existing.keywords = keywords;
+    existing.destinationPath = destinationPath;
+    existing.createSubfolder = createSubfolder;
+  } else {
+    // Insert custom groups at the top so they take priority over generic built-ins
+    state.config.folderGroups.unshift({
+      id: `custom-${Date.now()}`,
+      name,
+      builtIn: false,
+      enabled: true,
+      extensions,
+      keywords,
+      destinationPath,
+      createSubfolder
+    });
+  }
+
+  await persistConfig();
+  renderDestinations();
+  closeGroupModal();
+  if (state.selectedFolder) await runPreview();
+  showToast(`Saved folder group "${name}"`, 'success');
+});
+
 document.getElementById('btn-apply-windows-defaults').addEventListener('click', async () => {
-  state.config.categoryDestinations = {
-    ...(state.config.categoryDestinations || {}),
-    ...state.windowsDefaults
-  };
+  for (const group of state.config.folderGroups) {
+    const preset = state.windowsDefaults[group.name];
+    if (preset) {
+      group.destinationPath = preset.destinationPath;
+      group.createSubfolder = Boolean(preset.createSubfolder);
+    }
+  }
   await persistConfig();
   renderDestinations();
   if (state.selectedFolder) await runPreview();
-  showToast('Mapped Images, Videos, Audio, and Documents to your Windows folders!', 'success');
+  showToast('Mapped Pictures, Videos, Music, Documents, and Documents\\Spreadsheets!', 'success');
 });
 
 document.getElementById('btn-reset-destinations').addEventListener('click', async () => {
+  state.config.folderGroups = JSON.parse(JSON.stringify(state.defaultGroups || []));
   state.config.categoryDestinations = {};
   await persistConfig();
   renderDestinations();
   if (state.selectedFolder) await runPreview();
-  showToast('All category destinations reset to source subfolders', 'info');
+  showToast('Folder groups reset to defaults', 'info');
 });
 
 document.getElementById('btn-open-selected-folder').addEventListener('click', () => {
@@ -856,6 +1024,7 @@ async function persistConfig() {
     rules: state.config.rules,
     watchedFolders: state.config.watchedFolders,
     categoryDestinations: state.config.categoryDestinations || {},
+    folderGroups: state.config.folderGroups || [],
     preferences: state.config.preferences
   };
   state.config = await window.foldora.saveConfig(payload);
@@ -868,6 +1037,7 @@ async function init() {
   state.config = await window.foldora.getConfig();
   const presets = await window.foldora.getCategoryPresets();
   state.categories = presets.categories || [];
+  state.defaultGroups = presets.defaultGroups || [];
   state.windowsDefaults = presets.windowsDefaults || {};
   await loadHistory();
 

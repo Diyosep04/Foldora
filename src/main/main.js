@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const os = require('os');
 const { HistoryStore } = require('./historyStore');
-const { CATEGORY_MAP } = require('./categories');
+const { CATEGORY_MAP, buildDefaultFolderGroups } = require('./categories');
 const { previewFolder, executePlan, undoBatch } = require('./organizer');
 const { FolderWatcherManager } = require('./watcher');
 
@@ -89,11 +89,14 @@ ipcMain.handle('system:categoryPresets', async () => {
   const home = os.homedir();
   return {
     categories: [...Object.keys(CATEGORY_MAP), 'Other'],
+    defaultGroups: buildDefaultFolderGroups(),
     windowsDefaults: {
-      Images: path.join(home, 'Pictures'),
-      Videos: path.join(home, 'Videos'),
-      Audio: path.join(home, 'Music'),
-      Documents: path.join(home, 'Documents')
+      Images: { destinationPath: path.join(home, 'Pictures'), createSubfolder: false },
+      Videos: { destinationPath: path.join(home, 'Videos'), createSubfolder: false },
+      Audio: { destinationPath: path.join(home, 'Music'), createSubfolder: false },
+      Documents: { destinationPath: path.join(home, 'Documents'), createSubfolder: false },
+      Spreadsheets: { destinationPath: path.join(home, 'Documents'), createSubfolder: true },
+      Presentations: { destinationPath: path.join(home, 'Documents'), createSubfolder: true }
     }
   };
 });
@@ -127,6 +130,7 @@ ipcMain.handle('organizer:preview', async (_evt, { folderPath, outputFolder, mod
     outputFolder: outputFolder || '',
     rules: config.rules || [],
     categoryDestinations: config.categoryDestinations || {},
+    folderGroups: config.folderGroups || null,
     applyCustomRulesFirst,
     skipHiddenAndTemp
   });

@@ -203,12 +203,13 @@
       <section class="view" id="view-destinations">
         <header class="view-header">
           <div>
-            <h1>Category Destinations</h1>
-            <p class="subtitle">Route specific file categories to dedicated folders on your PC. Applies to both manual sort and Auto-Watch.</p>
+            <h1>Destinations &amp; Folder Groups</h1>
+            <p class="subtitle">Customize folder names, which file types or keywords belong in them, and where they go (including subfolders inside another folder like Documents\Spreadsheets).</p>
           </div>
           <div class="header-actions">
             <button class="btn btn-secondary" id="btn-apply-windows-defaults">Use Windows Folders</button>
-            <button class="btn btn-danger-ghost" id="btn-reset-destinations">Reset All</button>
+            <button class="btn btn-danger-ghost" id="btn-reset-destinations">Reset Defaults</button>
+            <button class="btn btn-primary" id="btn-new-group">New Folder Group</button>
           </div>
         </header>
 
@@ -216,9 +217,10 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th style="width: 170px;">Category</th>
-                <th>Destination Path</th>
-                <th style="width: 220px; text-align: right;">Actions</th>
+                <th style="width: 170px;">Folder Name</th>
+                <th>Matching Files</th>
+                <th>Destination</th>
+                <th style="width: 235px; text-align: right;">Actions</th>
               </tr>
             </thead>
             <tbody id="destinations-tbody"></tbody>
@@ -338,6 +340,52 @@
       <div class="modal-footer">
         <button class="btn btn-secondary" id="btn-cancel-rule">Cancel</button>
         <button class="btn btn-primary" id="btn-save-rule">Save Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOLDER GROUP MODAL -->
+  <div class="modal-backdrop" id="group-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="group-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="group-modal-title">Edit Folder Group</h2>
+        <button class="btn-icon" id="btn-close-group-modal" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="group-name-input">Folder name</label>
+          <input type="text" id="group-name-input" placeholder="e.g. Spreadsheets, School Work, Invoices" />
+        </div>
+
+        <div class="field-group">
+          <label for="group-exts-input">File extensions <span class="label-hint">(comma-separated, leave blank to match any extension)</span></label>
+          <input type="text" id="group-exts-input" placeholder="e.g. xlsx, xls, csv, ods" />
+        </div>
+
+        <div class="field-group">
+          <label for="group-keywords-input">Filename keywords <span class="label-hint">(optional, comma-separated — if both extensions &amp; keywords are set, files must match both)</span></label>
+          <input type="text" id="group-keywords-input" placeholder="e.g. budget, report, homework" />
+        </div>
+
+        <div class="field-group">
+          <label for="group-dest-input">Destination parent folder <span class="label-hint">(optional — defaults to source folder)</span></label>
+          <div class="input-group">
+            <input type="text" id="group-dest-input" placeholder="Inside source folder (default)" readonly />
+            <button class="btn btn-secondary" id="btn-group-pick-dest" type="button">Browse</button>
+            <button class="btn btn-ghost btn-sm" id="btn-group-clear-dest" type="button">Clear</button>
+          </div>
+        </div>
+
+        <label class="checkbox-label" id="group-subfolder-wrap">
+          <input type="checkbox" id="group-subfolder-chk" checked />
+          <span>Create subfolder with this folder name inside destination (e.g. Documents\Spreadsheets)</span>
+        </label>
+
+        <div class="group-preview-box" id="group-dest-preview"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btn-cancel-group">Cancel</button>
+        <button class="btn btn-primary" id="btn-save-group">Save Group</button>
       </div>
     </div>
   </div>

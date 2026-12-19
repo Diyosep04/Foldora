@@ -95,11 +95,42 @@ function isIgnoredSystemOrTempFile(fileName, ext) {
   return false;
 }
 
+function buildDefaultFolderGroups(legacyDestinations = {}) {
+  const groups = Object.entries(CATEGORY_MAP).map(([name, extensions]) => {
+    const legacyDest = legacyDestinations && legacyDestinations[name] ? String(legacyDestinations[name]).trim() : '';
+    return {
+      id: `cat-${name.toLowerCase()}`,
+      name,
+      builtIn: true,
+      enabled: true,
+      extensions: [...extensions],
+      keywords: [],
+      destinationPath: legacyDest,
+      createSubfolder: false
+    };
+  });
+
+  const legacyOther = legacyDestinations && legacyDestinations.Other ? String(legacyDestinations.Other).trim() : '';
+  groups.push({
+    id: 'cat-other',
+    name: 'Other',
+    builtIn: true,
+    enabled: true,
+    extensions: [],
+    keywords: [],
+    destinationPath: legacyOther,
+    createSubfolder: false
+  });
+
+  return groups;
+}
+
 module.exports = {
   CATEGORY_MAP,
   normalizeExt,
   getCategoryForExtension,
   getSizeBucket,
   getDateFolder,
-  isIgnoredSystemOrTempFile
+  isIgnoredSystemOrTempFile,
+  buildDefaultFolderGroups
 };

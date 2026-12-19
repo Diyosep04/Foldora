@@ -7,9 +7,50 @@ const {
   getCategoryForExtension,
   getSizeBucket,
   getDateFolder,
-  isIgnoredSystemOrTempFile
+  isIgnoredSystemOrTempFile,
+  buildDefaultFolderGroups
 } = require('./categories');
 const { applyRules } = require('./ruleEngine');
+
+function sanitizeFolderName(name) {
+  return String(name || 'Organized')
+    .replace(/[<>:"|?*]/g, '')
+    .replace(/^(\.\.(\/|\\|$))+/, '')
+    .replace(/^[\\/]+/, '')
+    .trim() || 'Organized';
+}
+
+function matchFolderGroup(fileInfo, folderGroups) {
+  const ext = normalizeExt(fileInfo.ext);
+  const lowerName = (fileInfo.name || '').toLowerCase();
+  let fallbackOther = null;
+
+  for (const group of folderGroups) {
+    if (!group || group.enabled === false) continue;
+    const exts = (Array.isArray(group.extensions) ? group.extensions : [])
+      .map(normalizeExt)
+      .filter(Boolean);
+    const keywords = (Array.isArray(group.keywords) ? group.keywords : [])
+      .map((k) => String(k || '').trim().toLowerCase())
+      .filter(Boolean);
+
+    if (exts.length === 0 && keywords.length === 0) {
+      if (group.id === 'cat-other' || (group.name || '').toLowerCase() === 'other') {
+        fallbackOther = group;
+      }
+      continue;
+    }
+
+    const extMatched = exts.length === 0 ? true : exts.includes(ext);
+    const kwMatched = keywords.length === 0 ? true : keywords.some((kw) => lowerName.includes(kw));
+
+    if (extMatched && kwMatched) {
+      return group;
+    }
+  }
+
+  return fallbackOther;
+}
 
 async function pathExists(p) {
   try {
@@ -72,6 +113,7 @@ function planSingleFile(fileInfo, rootFolder, options = {}) {
     mode = 'by_category',
     rules = [],
     categoryDestinations = {},
+    folderGroups = null,
     outputFolder = '',
     applyCustomRulesFirst = true,
     skipHiddenAndTemp = true,
@@ -137,15 +179,31 @@ function planSingleFile(fileInfo, rootFolder, options = {}) {
   }
 
   if (!destinationDir && mode !== 'rules_only') {
-    const category = getCategoryForExtension(fileInfo.ext);
     if (mode === 'by_category') {
-      const customDest = categoryDestinations && categoryDestinations[category]
-        ? String(categoryDestinations[category]).trim()
-        : '';
-      if (customDest) {
-        destinationDir = path.resolve(customDest);
-        reason = `Category: ${category} (Custom folder)`;
+      const effectiveGroups =
+        Array.isArray(folderGroups) && folderGroups.length > 0
+          ? folderGroups
+          : buildDefaultFolderGroups(categoryDestinations);
+
+      const matchedGroup = matchFolderGroup(fileInfo, effectiveGroups);
+      if (matchedGroup) {
+        const safeName = sanitizeFolderName(matchedGroup.name);
+        const customDest = matchedGroup.destinationPath
+          ? String(matchedGroup.destinationPath).trim()
+          : '';
+        if (customDest) {
+          destinationDir = matchedGroup.createSubfolder
+            ? path.join(path.resolve(customDest), safeName)
+            : path.resolve(customDest);
+          reason = matchedGroup.createSubfolder
+            ? `Group: ${safeName} (Subfolder in destination)`
+            : `Group: ${safeName} (Custom folder)`;
+        } else {
+          destinationDir = path.join(baseDestinationRoot, safeName);
+          reason = `Group: ${safeName}`;
+        }
       } else {
+        const category = getCategoryForExtension(fileInfo.ext);
         destinationDir = path.join(baseDestinationRoot, category);
         reason = `Category: ${category}`;
       }

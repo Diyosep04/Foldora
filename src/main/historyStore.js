@@ -2,6 +2,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const { DEFAULT_RULES } = require('./ruleEngine');
+const { buildDefaultFolderGroups } = require('./categories');
 
 class HistoryStore {
   constructor(dataDir) {
@@ -66,6 +67,7 @@ class HistoryStore {
       rules: DEFAULT_RULES,
       watchedFolders: [],
       categoryDestinations: {},
+      folderGroups: buildDefaultFolderGroups(),
       preferences: {
         defaultMode: 'by_category',
         applyCustomRulesFirst: true,
@@ -77,13 +79,20 @@ class HistoryStore {
       await this.writeJson(this.configFile, defaults);
       return defaults;
     }
+    const legacyDests =
+      saved.categoryDestinations && typeof saved.categoryDestinations === 'object'
+        ? saved.categoryDestinations
+        : {};
+    const folderGroups =
+      Array.isArray(saved.folderGroups) && saved.folderGroups.length > 0
+        ? saved.folderGroups
+        : buildDefaultFolderGroups(legacyDests);
+
     return {
       rules: Array.isArray(saved.rules) ? saved.rules : defaults.rules,
       watchedFolders: Array.isArray(saved.watchedFolders) ? saved.watchedFolders : [],
-      categoryDestinations:
-        saved.categoryDestinations && typeof saved.categoryDestinations === 'object'
-          ? saved.categoryDestinations
-          : {},
+      categoryDestinations: legacyDests,
+      folderGroups,
       preferences: { ...defaults.preferences, ...(saved.preferences || {}) }
     };
   }

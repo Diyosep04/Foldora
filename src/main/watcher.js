@@ -121,6 +121,7 @@ class FolderWatcherManager extends EventEmitter {
       mode: entry.config.mode || 'by_category',
       rules: latestConfig.rules || [],
       categoryDestinations: latestConfig.categoryDestinations || {},
+      folderGroups: latestConfig.folderGroups || null,
       applyCustomRulesFirst: entry.config.applyCustomRulesFirst !== false,
       skipHiddenAndTemp: true
     });
