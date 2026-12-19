@@ -1,15 +1,13 @@
-name: Build & Release Windows Installer
+name: Build & Publish Windows Installer
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release version tag (e.g. v1.0.0)'
-        required: true
-        default: 'v1.0.0'
 
 permissions:
   contents: write
@@ -27,6 +25,14 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Read app version
+        id: meta
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "tag=v$v" >> $env:GITHUB_OUTPUT
+
       - name: Install dependencies
         run: npm ci
 
@@ -36,11 +42,12 @@ jobs:
       - name: Build Windows Installer (.exe)
         run: npm run build
 
-      - name: Upload installer to GitHub Release
+      - name: Publish GitHub Release with .exe installer
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          name: Foldora ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Foldora ${{ steps.meta.outputs.tag }}
+          make_latest: true
           generate_release_notes: true
           files: |
             dist/Foldora-Setup-*.exe
