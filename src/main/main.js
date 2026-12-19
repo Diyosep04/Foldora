@@ -12,11 +12,11 @@ let watcherManager = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 760,
-    minWidth: 920,
-    minHeight: 620,
-    backgroundColor: '#f6f5f1',
+    width: 1220,
+    height: 780,
+    minWidth: 940,
+    minHeight: 640,
+    backgroundColor: '#f8f7f4',
     title: 'Foldora — Smart Folder Organizer',
     icon: path.join(__dirname, '../../assets/icon.png'),
     autoHideMenuBar: true,
@@ -27,11 +27,17 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+  if (process.env.VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '../../dist-renderer/index.html'));
+  }
 }
 
 async function initBackend() {
-  const dataDir = path.join(app.getPath('userData'), 'foldora-data');
+  const dataDir = process.env.FOLDORA_USER_DATA_DIR
+    ? path.resolve(process.env.FOLDORA_USER_DATA_DIR)
+    : path.join(app.getPath('userData'), 'foldora-data');
   historyStore = new HistoryStore(dataDir);
   watcherManager = new FolderWatcherManager(historyStore);
 
