@@ -7,8 +7,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/organizer.test.js",
-    "build": "electron-builder --win",
-    "build:portable": "electron-builder --win portable"
+    "build": "electron-builder --win --publish never",
+    "build:portable": "electron-builder --win portable --publish never"
   },
   "keywords": [
     "foldora",
@@ -25,6 +25,7 @@
   "build": {
     "appId": "com.diyosep04.foldora",
     "productName": "Foldora",
+    "publish": null,
     "directories": {
       "output": "dist"
     },
