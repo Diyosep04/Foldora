@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>Foldora — Smart Folder Organizer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">F</div>
+        <div>
+          <div class="brand-name">Foldora</div>
+          <div class="brand-sub">Smart File Organizer</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="organize">
+          <span class="nav-icon">✨</span>
+          <span>Organize Folder</span>
+        </button>
+        <button class="nav-item" data-view="destinations">
+          <span class="nav-icon">📂</span>
+          <span>Destinations</span>
+          <span class="badge" id="nav-dest-count">0</span>
+        </button>
+        <button class="nav-item" data-view="rules">
+          <span class="nav-icon">⚡</span>
+          <span>Custom Rules</span>
+          <span class="badge" id="nav-rules-count">0</span>
+        </button>
+        <button class="nav-item" data-view="watcher">
+          <span class="nav-icon">👁️</span>
+          <span>Auto-Watch</span>
+          <span class="badge badge-green" id="nav-watch-count">0</span>
+        </button>
+        <button class="nav-item" data-view="history">
+          <span class="nav-icon">↩️</span>
+          <span>Undo &amp; History</span>
+          <span class="badge" id="nav-history-count">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="watcher-pill">
+          <span class="dot"></span>
+          <span id="watcher-pill-text">Auto-Watch idle</span>
+        </div>
+        <div class="version-text">Foldora v1.0 • Free &amp; Local</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Toast Container -->
+      <div id="toast-container" class="toast-container"></div>
+
+      <!-- VIEW 1: ORGANIZE FOLDER -->
+      <section class="view active" id="view-organize">
+        <header class="view-header">
+          <div>
+            <h1>Organize Folder</h1>
+            <p class="subtitle">Pick or drop any folder, preview every move safely, and organize in one click.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="btn-open-selected-folder" disabled>Open in Explorer</button>
+            <button class="btn btn-primary" id="btn-run-organize" disabled>Organize Selected (0)</button>
+          </div>
+        </header>
+
+        <!-- Folder Picker Card -->
+        <div class="card drop-zone" id="drop-zone">
+          <div class="folder-picker-row">
+            <div class="folder-grid">
+              <div class="folder-input-wrap">
+                <label for="folder-path-input">Source Folder (to organize)</label>
+                <div class="input-group">
+                  <input type="text" id="folder-path-input" placeholder="Drop a folder here or click Browse..." readonly />
+                  <button class="btn btn-primary" id="btn-browse-folder">Browse</button>
+                </div>
+              </div>
+              <div class="folder-input-wrap">
+                <label for="output-folder-input">Base Output Folder (optional)</label>
+                <div class="input-group">
+                  <input type="text" id="output-folder-input" placeholder="Same as source folder (default)" readonly />
+                  <button class="btn btn-secondary" id="btn-browse-output">Browse</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-clear-output" title="Reset to source folder" style="display:none;">Reset</button>
+                </div>
+              </div>
+            </div>
+            <div class="quick-folders-bar">
+              <div class="quick-folders" id="quick-folders"></div>
+              <button class="btn btn-ghost btn-sm" id="btn-manage-destinations">Category Destinations (0 custom) →</button>
+            </div>
+          </div>
+
+          <!-- Options Row -->
+          <div class="options-bar">
+            <div class="option-group">
+              <label for="sort-mode-select">Sort Strategy</label>
+              <select id="sort-mode-select">
+                <option value="by_category">Smart Categories (Images, Docs, Videos, Code...)</option>
+                <option value="by_date">By Date (Year / Month)</option>
+                <option value="by_extension">By File Extension (PDF, PNG, MP4...)</option>
+                <option value="by_size">By File Size (Small / Medium / Large / Huge)</option>
+                <option value="rules_only">Custom Rules Only</option>
+              </select>
+            </div>
+
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-apply-rules" checked />
+              <span>Apply Custom Rules first</span>
+            </label>
+
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-skip-temp" checked />
+              <span>Skip hidden &amp; temp files</span>
+            </label>
+
+            <button class="btn btn-secondary" id="btn-refresh-preview" disabled>Refresh Preview</button>
+          </div>
+        </div>
+
+        <!-- Summary Stats -->
+        <div class="stats-grid" id="preview-stats" style="display:none;">
+          <div class="stat-card">
+            <div class="stat-label">Total Files Scanned</div>
+            <div class="stat-value" id="stat-total">0</div>
+          </div>
+          <div class="stat-card accent">
+            <div class="stat-label">Planned Moves</div>
+            <div class="stat-value" id="stat-moves">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Skipped / Untouched</div>
+            <div class="stat-value" id="stat-skipped">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Destination Folders</div>
+            <div class="stat-value" id="stat-folders">0</div>
+          </div>
+        </div>
+
+        <!-- Category Chips -->
+        <div class="chips-bar" id="category-chips"></div>
+
+        <!-- Preview Table -->
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <div class="toolbar-left">
+              <label class="checkbox-label">
+                <input type="checkbox" id="chk-select-all" checked />
+                <span>Select all moves</span>
+              </label>
+              <span class="muted" id="preview-filter-info"></span>
+            </div>
+            <input type="text" id="preview-search" class="search-input" placeholder="Filter preview by filename or folder..." />
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 38px;"></th>
+                  <th>File Name</th>
+                  <th>Destination</th>
+                  <th>Reason / Rule</th>
+                  <th style="width: 90px;">Size</th>
+                  <th style="width: 95px;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="preview-tbody">
+                <tr>
+                  <td colspan="6" class="empty-cell">
+                    Select a folder above (or drag and drop a folder into this window) to see a safe dry-run preview before any files are moved.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: DESTINATIONS -->
+      <section class="view" id="view-destinations">
+        <header class="view-header">
+          <div>
+            <h1>Category Destinations</h1>
+            <p class="subtitle">Choose exact folders for each file type (for example, route Images to Pictures and Videos to Videos). Works for both manual sort and Auto-Watch.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="btn-apply-windows-defaults">Use Windows Folders</button>
+            <button class="btn btn-danger-ghost" id="btn-reset-destinations">Reset All</button>
+          </div>
+        </header>
+
+        <div class="card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 170px;">Category</th>
+                <th>Destination Folder</th>
+                <th style="width: 210px; text-align: right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="destinations-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 3: CUSTOM RULES -->
+      <section class="view" id="view-rules">
+        <header class="view-header">
+          <div>
+            <h1>Custom Rules</h1>
+            <p class="subtitle">Hazel &amp; File Juggler style IF-THEN automation rules. Evaluated top-to-bottom before Smart Sort.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-new-rule">+ New Rule</button>
+          </div>
+        </header>
+
+        <div class="card info-banner">
+          <span>💡 <strong>Dynamic Tokens:</strong> Use <code>{year}</code>, <code>{month}</code>, <code>{day}</code>, <code>{ext}</code>, or <code>{category}</code> in destination paths (e.g. <code>Finance/{year}/{month}</code>).</span>
+        </div>
+
+        <div id="rules-list" class="rules-list"></div>
+      </section>
+
+      <!-- VIEW 3: AUTO-WATCH -->
+      <section class="view" id="view-watcher">
+        <header class="view-header">
+          <div>
+            <h1>Real-Time Auto-Watch</h1>
+            <p class="subtitle">Automatically organize new files as soon as they finish downloading or land in a watched folder.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btn-add-watch-folder">+ Add Watched Folder</button>
+          </div>
+        </header>
+
+        <div class="watch-layout">
+          <div class="card">
+            <div class="card-title-row">
+              <h2>Watched Folders</h2>
+              <span class="muted">Active while Foldora is running</span>
+            </div>
+            <div id="watched-folders-list" class="watched-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <h2>Live Activity Feed</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-clear-feed">Clear</button>
+            </div>
+            <div id="live-feed" class="live-feed">
+              <div class="empty-state">Waiting for new files in watched folders...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: UNDO & HISTORY -->
+      <section class="view" id="view-history">
+        <header class="view-header">
+          <div>
+            <h1>Undo &amp; History</h1>
+            <p class="subtitle">Every manual organize and auto-watch move is logged so you can reverse any batch with one click.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="btn-refresh-history">Refresh</button>
+            <button class="btn btn-danger-ghost" id="btn-clear-history">Clear History</button>
+          </div>
+        </header>
+
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- RULE BUILDER MODAL -->
+  <div class="modal-backdrop" id="rule-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="rule-modal-title">Create Rule</h2>
+        <button class="btn-icon" id="btn-close-rule-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="rule-name-input">Rule Name</label>
+          <input type="text" id="rule-name-input" placeholder="e.g. Screenshots → Images/Screenshots" />
+        </div>
+
+        <div class="form-row inline-row">
+          <label for="rule-match-mode">Match</label>
+          <select id="rule-match-mode">
+            <option value="all">ALL of the following conditions (AND)</option>
+            <option value="any">ANY of the following conditions (OR)</option>
+          </select>
+        </div>
+
+        <div class="conditions-section">
+          <div class="section-header-row">
+            <label>IF Conditions</label>
+            <button class="btn btn-secondary btn-sm" id="btn-add-condition">+ Add Condition</button>
+          </div>
+          <div id="rule-conditions-container" class="conditions-list"></div>
+        </div>
+
+        <div class="action-section">
+          <label>THEN Action</label>
+          <div class="action-grid">
+            <select id="rule-action-type">
+              <option value="move_to_subfolder">Move to subfolder (inside current folder)</option>
+              <option value="move_to_path">Move to absolute folder path</option>
+              <option value="rename_prefix">Add filename prefix</option>
+              <option value="rename_suffix">Add filename suffix</option>
+              <option value="ignore">Ignore / Skip file</option>
+            </select>
+            <input type="text" id="rule-action-target" placeholder="e.g. Finance/{year} or Images/Screenshots" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btn-cancel-rule">Cancel</button>
+        <button class="btn btn-primary" id="btn-save-rule">Save Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

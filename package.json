@@ -1,0 +1,21 @@
+{
+  "name": "foldora",
+  "version": "1.0.0",
+  "description": "Foldora — Free all-in-one desktop file organizer with Smart Sort, Custom Rules, Dry-Run Preview, Undo History, and Real-Time Folder Watching.",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/organizer.test.js"
+  },
+  "keywords": [
+    "foldora",
+    "file-organizer",
+    "automation",
+    "desktop-app",
+    "electron"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
