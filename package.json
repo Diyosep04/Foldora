@@ -1,6 +1,6 @@
 {
   "name": "foldora",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Foldora — Free all-in-one desktop file organizer with Smart Sort, Custom Rules, Category Destinations, Dry-Run Preview, Undo History, and Real-Time Folder Watching.",
   "author": "Diyosep04",
   "main": "src/main/main.js",
